@@ -3,7 +3,9 @@ Spotlight (mdfind) and answers the paths. The browser gives the page only a drop
 import http.server
 import json
 import os
+import shutil
 import subprocess
+import sys
 from urllib.parse import parse_qs, urlparse
 
 WEB_PORT = int(os.environ.get("HUB_WEB_PORT", "8787"))
@@ -14,6 +16,11 @@ MAX = 8  # at most this many candidates go back to the page
 
 def _quote(s):
     return s.replace("\\", "\\\\").replace('"', '\\"')
+
+
+def can_search():
+    """Spotlight is only on macOS: elsewhere the page leaves a dropped folder to the core."""
+    return sys.platform == "darwin" and shutil.which("mdfind") is not None
 
 
 def mdfind(name, where=None):
@@ -86,6 +93,14 @@ class Handler(http.server.BaseHTTPRequestHandler):
         origin = self.ours()
         if origin:
             self.reply(200, {}, origin)
+
+    def do_GET(self):
+        origin = self.ours()
+        if not origin:
+            return
+        if urlparse(self.path).path != "/info":
+            return self.reply(404, {"error": "нет такого"}, origin)
+        self.reply(200, {"spotlight": can_search()}, origin)
 
     def do_POST(self):
         origin = self.ours()

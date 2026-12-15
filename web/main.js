@@ -10,14 +10,16 @@ const base = () => `http://${location.hostname}:${Number(location.port || 80) + 
 const KIDS = 40;
 
 let hub = null, layer = null, hideTimer = 0, pending = null;
+let spotlight = false;   // процесс сказал, что Spotlight есть (только macOS); до ответа и без него папку берёт ядро
 
-function field() {
-  return document.querySelector("form.composer textarea");
+// поле ввода той формы, над которой бросили папку; бросили на ленту - поле чата под ней
+function formOf(target) {
+  return target?.closest?.("form.composer") || document.getElementById("main")?.querySelector("form.composer") || null;
 }
 
 // вставка в позицию курсора, через input: ядро сохраняет черновик и растит поле по этому событию
-function insert(text) {
-  const ta = field();
+function insert(form, text) {
+  const ta = form?.querySelector("textarea");
   if (!ta) return;
   const a = ta.selectionStart ?? ta.value.length, b = ta.selectionEnd ?? a;
   const before = ta.value.slice(0, a), after = ta.value.slice(b);
@@ -53,9 +55,8 @@ function close() {
 }
 
 // окно над полем ввода: в своём слое на body (область страницы может быть своим слоем, fixed внутри неё не всплывёт)
-function popup(build) {
+function popup(form, build) {
   close();
-  const form = document.querySelector("form.composer");
   const box = form?.getBoundingClientRect();
   layer = document.createElement("div");
   layer.className = "fpth-pop";
@@ -69,15 +70,15 @@ function popup(build) {
   return layer;
 }
 
-function note(text) {
-  popup((el) => { el.classList.add("fpth-note"); el.textContent = text; });
+function note(form, text) {
+  popup(form, (el) => { el.classList.add("fpth-note"); el.textContent = text; });
   hideTimer = setTimeout(close, 6000);
 }
 
-function choose(name, paths) {
+function choose(form, name, paths) {
   return new Promise((resolve) => {
     const done = (v) => { pending = null; resolve(v); };
-    popup((el) => {
+    popup(form, (el) => {
       const h = document.createElement("div");
       h.className = "fpth-h";
       h.textContent = `Папок «${name}» несколько - какая?`;
@@ -102,30 +103,32 @@ function choose(name, paths) {
   });
 }
 
-async function handle(entries) {
+async function handle(form, entries) {
   const got = [], lost = [];
   for (const en of entries) {
     let paths;
-    try { paths = await find(en); } catch { note("Плагин folder-path не отвечает: напишите путь к папке сами (⌥⌘C в Finder)"); return; }
+    try { paths = await find(en); } catch { note(form, "Плагин folder-path не отвечает: напишите путь к папке сами (⌥⌘C в Finder)"); return; }
     if (paths.length === 1) got.push(paths[0]);
-    else if (paths.length > 1) { const p = await choose(en.name, paths); if (p) got.push(p); }
+    else if (paths.length > 1) { const p = await choose(form, en.name, paths); if (p) got.push(p); }
     else lost.push(en.name);
   }
-  if (got.length) insert(joinPaths(got));
-  if (lost.length) note(`Не нашёл через Spotlight: ${lost.join(", ")}. Напишите путь сами (⌥⌘C в Finder)`);
+  if (got.length) insert(form, joinPaths(got));
+  if (lost.length) note(form, `Не нашёл через Spotlight: ${lost.join(", ")}. Напишите путь сами (⌥⌘C в Finder)`);
 }
 
 function onDrop(e) {
-  if (!LOCAL || !document.querySelector("form.composer")) return;
+  if (!LOCAL || !spotlight) return;   // без Spotlight (Linux, Windows) подсказку о папке даёт ядро
   const main = document.getElementById("main");
   if (!main || !main.contains(e.target) || e.target.closest?.("fieldset")) return;   // поле файла в карточке вопроса - ядру
+  const form = formOf(e.target);
+  if (!form) return;
   const entries = foldersOf(e.dataTransfer);
   if (!entries) return;   // не только папки: файлы прикладывает ядро, как прежде
   e.preventDefault();
   e.stopImmediatePropagation();
   main.classList.remove("dragging");
-  document.querySelector("form.composer")?.classList.remove("dragging");
-  handle(entries);
+  form.classList.remove("dragging");
+  handle(form, entries);
 }
 
 const CSS = `
@@ -145,6 +148,8 @@ const CSS = `
 export default function register(h) {
   hub = h;
   if (!LOCAL) return;
+  fetch(`${base()}/info`, { headers: { "X-Hub": "1" }, cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : null)).then((d) => { spotlight = d?.spotlight === true; }).catch(() => {});
   const st = document.createElement("style");
   st.textContent = CSS;
   document.head.append(st);

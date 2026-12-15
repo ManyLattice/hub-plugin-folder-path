@@ -45,6 +45,22 @@ class Find(unittest.TestCase):
     def test_quotes_in_the_name_do_not_break_the_query(self):
         self.assertEqual(main._quote('a"b\\c'), 'a\\"b\\\\c')
 
+    def test_spotlight_only_on_macos_with_mdfind(self):
+        for plat, which, want in (("darwin", "/usr/bin/mdfind", True), ("linux", "/usr/bin/mdfind", False),
+                                  ("win32", None, False), ("darwin", None, False)):
+            with mock.patch.object(main.sys, "platform", plat), mock.patch.object(main.shutil, "which", return_value=which):
+                self.assertEqual(main.can_search(), want, plat)
+
+    def test_the_page_asks_the_platform_before_taking_a_drop(self):
+        h = main.Handler.__new__(main.Handler)
+        h.headers = {"Origin": f"http://127.0.0.1:{main.WEB_PORT}"}
+        h.path = "/info"
+        sent = []
+        h.reply = lambda code, body, origin=None: sent.append((code, body))
+        with mock.patch.object(main, "can_search", return_value=False):
+            h.do_GET()
+        self.assertEqual(sent, [(200, {"spotlight": False})])
+
     def test_only_the_hub_page_may_ask(self):
         h = main.Handler.__new__(main.Handler)
         h.headers = {"Origin": "http://evil.example"}
