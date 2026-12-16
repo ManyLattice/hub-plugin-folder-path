@@ -29,5 +29,16 @@ class Pure(unittest.TestCase):
         self.assertEqual(js('console.log(JSON.stringify(m.joinPaths(["~/a", "~/My Projects/b"])))'), '~/a "~/My Projects/b"')
 
 
+class Paste(unittest.TestCase):
+    # ⌘C в Finder и ⌘V в поле: Safari отдаёт папку в clipboardData так же, как при броске, и без плагина ядро отвечает
+    # «это папка, со страницы её не прислать»
+    def test_a_pasted_folder_is_taken_like_a_dropped_one(self):
+        src = open(os.path.join(os.path.dirname(WEB), "main.js"), encoding="utf-8").read()
+        self.assertIn('document.addEventListener("paste", onPaste, true)', src)
+        body = src.split("function onPaste", 1)[1].split("\n}\n", 1)[0]
+        self.assertIn("foldersOf(e.clipboardData)", body)
+        self.assertIn('closest("fieldset")', body)   # поле карточки вопроса - ядру
+
+
 if __name__ == "__main__":
     unittest.main()

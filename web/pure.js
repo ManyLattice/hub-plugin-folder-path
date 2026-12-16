@@ -1,6 +1,6 @@
 // Без DOM: разбор брошенного и текст для поля (тест - tests/test_pure.py через node)
 
-// Папки из dataTransfer события drop - только если брошены одни папки (хоть одна); иначе null, и бросок остаётся ядру.
+// Папки из dataTransfer события drop или paste - только если там одни папки (хоть одна); иначе null, и всё остаётся ядру.
 // webkitGetAsEntry работает только во время самого события.
 export function foldersOf(dt) {
   const items = [...(dt?.items || [])].filter((it) => it.kind === "file");

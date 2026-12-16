@@ -1,5 +1,6 @@
-// Папка, брошенная в чат, - путём в поле ввода. Браузер отдаёт странице только имя папки, не путь, поэтому JS берёт
-// имя и до 40 имён внутри неё (webkitGetAsEntry, только во время события drop), а процесс плагина (main.py, порт
+// Папка, брошенная в чат или вставленная туда (⌘C в Finder, ⌘V в поле), - путём в поле ввода. Браузер отдаёт странице
+// только имя папки, не путь, поэтому JS берёт имя и до 40 имён внутри неё (webkitGetAsEntry, только во время события
+// drop или paste), а процесс плагина (main.py, порт
 // страницы + 6) ищет папку на диске через Spotlight и сверяет содержимое. Один ответ - путь сразу в поле; несколько -
 // короткий список на выбор. Только на этом Mac (страница с 127.0.0.1 / localhost): с телефона процесса не достать, и
 // там остаётся поведение ядра.
@@ -131,6 +132,19 @@ function onDrop(e) {
   handle(form, entries);
 }
 
+// ⌘V папки из Finder: в поле чата, не в поле карточки вопроса (там своя вставка ядра); файлы и текст - ядру, как прежде
+function onPaste(e) {
+  if (!LOCAL || !spotlight) return;
+  const main = document.getElementById("main");
+  const form = e.target?.closest?.("form.composer");
+  if (!main || !form || !main.contains(form) || e.target.closest("fieldset")) return;
+  const entries = foldersOf(e.clipboardData);
+  if (!entries) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  handle(form, entries);
+}
+
 const CSS = `
 .fpth-pop { position: fixed; z-index: 2147483000; box-sizing: border-box; min-width: 260px; padding: 6px;
   display: flex; flex-direction: column; gap: 2px; border-radius: 12px; background: var(--popover, var(--card, #fff));
@@ -154,6 +168,7 @@ export default function register(h) {
   st.textContent = CSS;
   document.head.append(st);
   document.addEventListener("drop", onDrop, true);
+  document.addEventListener("paste", onPaste, true);
   document.addEventListener("keydown", (e) => { if (e.key === "Escape" && layer) close(); }, true);
   document.addEventListener("pointerdown", (e) => { if (layer && !layer.contains(e.target)) close(); }, true);
 }
