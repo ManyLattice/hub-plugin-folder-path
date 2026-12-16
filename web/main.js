@@ -1,12 +1,12 @@
 // Папка, брошенная в чат, - путём в поле ввода. Браузер отдаёт странице только имя папки, не путь, поэтому JS берёт
 // имя и до 40 имён внутри неё (webkitGetAsEntry, только во время события drop), а процесс плагина (main.py, порт
-// страницы + 16) ищет папку на диске через Spotlight и сверяет содержимое. Один ответ - путь сразу в поле; несколько -
+// страницы + 6) ищет папку на диске через Spotlight и сверяет содержимое. Один ответ - путь сразу в поле; несколько -
 // короткий список на выбор. Только на этом Mac (страница с 127.0.0.1 / localhost): с телефона процесса не достать, и
 // там остаётся поведение ядра.
 import { foldersOf, joinPaths } from "./pure.js";
 
 const LOCAL = ["127.0.0.1", "localhost"].includes(location.hostname);
-const base = () => `http://${location.hostname}:${Number(location.port || 80) + 16}`;
+const base = () => `http://${location.hostname}:${Number(location.port || 80) + 6}`;
 const KIDS = 40;
 
 let hub = null, layer = null, hideTimer = 0, pending = null;

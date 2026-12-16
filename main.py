@@ -9,7 +9,9 @@ import sys
 from urllib.parse import parse_qs, urlparse
 
 WEB_PORT = int(os.environ.get("HUB_WEB_PORT", "8787"))
-PORT = WEB_PORT + 16
+# page + 6: below 8801, where the core gives extra hubs their ports in pairs, and off the ports other plugins take
+OFFSET = 6
+PORT = WEB_PORT + OFFSET
 HOME = os.path.expanduser("~")
 MAX = 8  # at most this many candidates go back to the page
 

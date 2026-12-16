@@ -51,6 +51,13 @@ class Find(unittest.TestCase):
             with mock.patch.object(main.sys, "platform", plat), mock.patch.object(main.shutil, "which", return_value=which):
                 self.assertEqual(main.can_search(), want, plat)
 
+    def test_the_port_stays_off_the_ports_of_other_hubs_and_plugins(self):
+        # the core gives extra hubs their page and Files in pairs from 8801; the catalog's plugins take page + 8..12
+        self.assertLess(8787 + main.OFFSET, 8801)
+        self.assertNotIn(main.OFFSET, (1, 3, 5, 8, 9, 10, 11, 12))   # Files; 8790/8792 tailnet; plugins
+        js = open(os.path.join(os.path.dirname(__file__), "..", "web", "main.js"), encoding="utf-8").read()
+        self.assertIn(f"Number(location.port || 80) + {main.OFFSET}", js)
+
     def test_the_page_asks_the_platform_before_taking_a_drop(self):
         h = main.Handler.__new__(main.Handler)
         h.headers = {"Origin": f"http://127.0.0.1:{main.WEB_PORT}"}
