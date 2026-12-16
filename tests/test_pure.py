@@ -40,5 +40,15 @@ class Paste(unittest.TestCase):
         self.assertIn('closest("fieldset")', body)   # поле карточки вопроса - ядру
 
 
+class Unreachable(unittest.TestCase):
+    # процесс не ответил при загрузке страницы - папку всё равно берёт плагин и пишет причину, а не отдаёт ядру
+    # с его «это папка, со страницы её не прислать»
+    def test_only_a_process_without_spotlight_leaves_the_folder_to_the_core(self):
+        src = open(os.path.join(os.path.dirname(WEB), "main.js"), encoding="utf-8").read()
+        self.assertNotIn("!spotlight) return", src)
+        self.assertEqual(src.count("spotlight === false) return"), 2)
+        self.assertIn("не отвечает на ${base()}", src)
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -11,7 +11,15 @@ const base = () => `http://${location.hostname}:${Number(location.port || 80) + 
 const KIDS = 40;
 
 let hub = null, layer = null, hideTimer = 0, pending = null;
-let spotlight = false;   // процесс сказал, что Spotlight есть (только macOS); до ответа и без него папку берёт ядро
+// ответ процесса: true - Spotlight есть (macOS), false - нет (Linux, Windows: папку берёт ядро), null - ещё не ответил
+// или не достучались; тогда папку всё равно берёт плагин и спрашивает процесс заново, а при сбое пишет причину
+let spotlight = null;
+
+function ask() {
+  return fetch(`${base()}/info`, { headers: { "X-Hub": "1" }, cache: "no-store" })
+    .then((r) => (r.ok ? r.json() : Promise.reject(new Error(`ответ ${r.status}`))))
+    .then((d) => { spotlight = d?.spotlight === true; return spotlight; });
+}
 
 // поле ввода той формы, над которой бросили папку; бросили на ленту - поле чата под ней
 function formOf(target) {
@@ -106,9 +114,14 @@ function choose(form, name, paths) {
 
 async function handle(form, entries) {
   const got = [], lost = [];
+  const down = (err) => note(form, `Плагин folder-path не отвечает на ${base()} (${err?.message || err}): напишите путь к папке сами (⌥⌘C в Finder)`);
+  if (spotlight === null) {
+    try { await ask(); } catch (err) { down(err); return; }
+    if (!spotlight) { note(form, "Spotlight на этой машине нет: напишите путь к папке сами"); return; }
+  }
   for (const en of entries) {
     let paths;
-    try { paths = await find(en); } catch { note(form, "Плагин folder-path не отвечает: напишите путь к папке сами (⌥⌘C в Finder)"); return; }
+    try { paths = await find(en); } catch (err) { down(err); return; }
     if (paths.length === 1) got.push(paths[0]);
     else if (paths.length > 1) { const p = await choose(form, en.name, paths); if (p) got.push(p); }
     else lost.push(en.name);
@@ -118,7 +131,7 @@ async function handle(form, entries) {
 }
 
 function onDrop(e) {
-  if (!LOCAL || !spotlight) return;   // без Spotlight (Linux, Windows) подсказку о папке даёт ядро
+  if (!LOCAL || spotlight === false) return;   // без Spotlight (Linux, Windows) подсказку о папке даёт ядро
   const main = document.getElementById("main");
   if (!main || !main.contains(e.target) || e.target.closest?.("fieldset")) return;   // поле файла в карточке вопроса - ядру
   const form = formOf(e.target);
@@ -134,7 +147,7 @@ function onDrop(e) {
 
 // ⌘V папки из Finder: в поле чата, не в поле карточки вопроса (там своя вставка ядра); файлы и текст - ядру, как прежде
 function onPaste(e) {
-  if (!LOCAL || !spotlight) return;
+  if (!LOCAL || spotlight === false) return;
   const main = document.getElementById("main");
   const form = e.target?.closest?.("form.composer");
   if (!main || !form || !main.contains(form) || e.target.closest("fieldset")) return;
@@ -162,8 +175,7 @@ const CSS = `
 export default function register(h) {
   hub = h;
   if (!LOCAL) return;
-  fetch(`${base()}/info`, { headers: { "X-Hub": "1" }, cache: "no-store" })
-    .then((r) => (r.ok ? r.json() : null)).then((d) => { spotlight = d?.spotlight === true; }).catch(() => {});
+  ask().catch(() => {});   // не достучались - спросим снова, когда бросят папку
   const st = document.createElement("style");
   st.textContent = CSS;
   document.head.append(st);
